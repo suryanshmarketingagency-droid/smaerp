@@ -39,4 +39,4 @@ function startFeeScheduler() {
   timer.unref();
 }
 
-module.exports = { startFeeScheduler };
+module.exports = { refreshOverdueForSchools, startFeeScheduler };

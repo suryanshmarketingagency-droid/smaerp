@@ -15,7 +15,8 @@ const subscriptionRoutes = require('./routes/subscriptions.routes');
 const leadsRoutes = require('./routes/leads.routes');
 const operationsRoutes = require('./routes/operations.routes');
 const feesRoutes = require('./routes/fees.routes');
-const { startFeeScheduler } = require('./jobs/feeScheduler');
+const asyncHandler = require('./utils/asyncHandler');
+const { startFeeScheduler, refreshOverdueForSchools } = require('./jobs/feeScheduler');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -91,6 +92,18 @@ app.get('/api/health', async (req, res) => {
     res.status(503).json({ status: 'error', database: 'unavailable', port: Number(req.socket.localPort) || null });
   }
 });
+app.get('/api/cron/refresh-overdue-fees', asyncHandler(async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(503).json({ message: 'Scheduled fee refresh is not configured.' });
+  }
+  if (req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  await refreshOverdueForSchools();
+  res.json({ status: 'ok' });
+}));
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/students', studentRoutes);
@@ -123,5 +136,9 @@ const startServer = (port) => {
   });
 };
 
-const basePort = Number(process.env.PORT || 5001);
-startServer(basePort);
+if (require.main === module) {
+  const basePort = Number(process.env.PORT || 5001);
+  startServer(basePort);
+}
+
+module.exports = app;
